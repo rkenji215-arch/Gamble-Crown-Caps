@@ -1,0 +1,215 @@
+
+#include <nds.h>
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+
+PrintConsole topScreen;
+PrintConsole bottomScreen;
+
+char playerName[21] = "";
+int nameLength = 0;
+
+int crownCaps = 0;
+int gameScreen = 0;
+int lastReward = -3600;
+int frameCount = 0;
+int jackpotTimer = 0;
+int machineResult = 0;
+
+bool secretHakari = false;
+
+void showTitle(void) {
+    consoleSelect(&topScreen);
+    consoleClear();
+
+    iprintf("\n\n");
+    iprintf("   GAMBLE CROWN CAPS\n");
+    iprintf("\n");
+    iprintf("   Enter your name below!");
+
+    consoleSelect(&bottomScreen);
+    consoleClear();
+
+    iprintf("   ENTER YOUR NAME\n\n");
+    iprintf("   %-20s\n\n", playerName);
+    iprintf("   Touch a letter to type.\n");
+    iprintf("   DEL = Delete\n");
+    iprintf("   OK = Start game\n\n");
+
+    iprintf(" ABCDEFGH\n");
+    iprintf(" IJKLMNOP\n");
+    iprintf(" QRSTUVWX\n");
+    iprintf(" YZ DEL OK\n");
+}
+
+void showGame(void) {
+    consoleSelect(&topScreen);
+    consoleClear();
+
+    iprintf("\n");
+    iprintf("   Unregistered HyperCam 2\n\n");
+    iprintf("      GAMBLE CROWN CAPS\n\n");
+
+    if (machineResult == 0)
+        iprintf("       O   O   O\n");
+    else if (machineResult == 1)
+        iprintf("       X   X   X\n");
+    else
+        iprintf("       7   7   7\n");
+
+    iprintf("\n");
+    iprintf("       MONEY: %d\n", crownCaps);
+
+    consoleSelect(&bottomScreen);
+    consoleClear();
+
+    iprintf("\n");
+    iprintf("     ROLL 4 LUCK\n");
+    iprintf("\n");
+    iprintf("     RECEIVE 100\n");
+    iprintf("     CROWN CAPS\n");
+    iprintf("\n");
+    iprintf("   Touch upper half to roll.\n");
+    iprintf("   Touch lower half to collect.\n");
+}
+
+void showJackpot(void) {
+    consoleSelect(&topScreen);
+    consoleClear();
+
+    iprintf("\n\n");
+    iprintf("       7   7   7\n\n");
+    iprintf("     JACKPOT!!!\n\n");
+    iprintf("      YOUR DID IT!\n");
+
+    consoleSelect(&bottomScreen);
+    consoleClear();
+
+    iprintf("\n");
+    iprintf("   SPECIAL PRIZE!\n\n");
+    iprintf("   Congratulations!\n");
+    iprintf("\n");
+    iprintf("   Returning to title...");
+}
+
+void startGame(void) {
+    secretHakari =
+        strcmp(playerName, "Kinji Hakari") == 0;
+
+    gameScreen = 1;
+    machineResult = 0;
+
+    showGame();
+}
+
+int main(void) {
+    videoSetMode(MODE_0_2D);
+    videoSetModeSub(MODE_0_2D);
+
+    consoleInit(&topScreen, 0,
+        BgType_Text4bpp, BgSize_T_256x256,
+        31, 0, true, true);
+
+    consoleInit(&bottomScreen, 0,
+        BgType_Text4bpp, BgSize_T_256x256,
+        31, 0, false, true);
+
+    showTitle();
+
+    while (1) {
+        scanKeys();
+
+        int down = keysDown();
+
+        frameCount++;
+
+        if (gameScreen == 0 && (down & KEY_TOUCH)) {
+            touchPosition touch;
+            touchRead(&touch);
+
+            int col = touch.px / 32;
+            int row = touch.py / 40;
+
+            const char *letters =
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+            if (row < 3 && col < 8) {
+                int index = row * 8 + col;
+
+                if (index < 26 && nameLength < 20) {
+                    playerName[nameLength++] =
+                        letters[index];
+
+                    playerName[nameLength] = '\0';
+                }
+            }
+
+            if (row == 3) {
+                if (col == 2 && nameLength > 0) {
+                    playerName[--nameLength] = '\0';
+                }
+
+                if (col == 3 && nameLength > 0) {
+                    startGame();
+                }
+            }
+
+            if (gameScreen == 0)
+                showTitle();
+        }
+
+        else if (gameScreen == 1 &&
+                 (down & KEY_TOUCH)) {
+
+            touchPosition touch;
+            touchRead(&touch);
+
+            if (touch.py < 96) {
+                if (secretHakari) {
+                    machineResult = 2;
+                } else {
+                    int roll = rand() % 100;
+
+                    if (roll < 60)
+                        machineResult = 0;
+                    else if (roll < 99)
+                        machineResult = 1;
+                    else
+                        machineResult = 2;
+                }
+
+                if (machineResult == 2) {
+                    gameScreen = 2;
+                    jackpotTimer = 360;
+                    showJackpot();
+                } else {
+                    showGame();
+                }
+            }
+
+            else {
+                if (frameCount - lastReward >= 3600) {
+                    crownCaps += 100;
+                    lastReward = frameCount;
+                    showGame();
+                }
+            }
+        }
+
+        else if (gameScreen == 2) {
+            if (jackpotTimer > 0) {
+                jackpotTimer--;
+            } else {
+                gameScreen = 0;
+                strcpy(playerName, "");
+                nameLength = 0;
+                showTitle();
+            }
+        }
+
+        swiWaitForVBlank();
+    }
+
+    return 0;
+}
