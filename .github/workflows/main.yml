@@ -1,0 +1,26 @@
+
+name: Build Gamble Crown Caps
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm:latest
+
+    steps:
+      - name: Download project
+        uses: actions/checkout@v4
+
+      - name: Compile Nintendo DS game
+        run: make
+
+      - name: Upload NDS file
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gamble-Crown-Caps-NDS
+          path: Gamble_Crown_Caps.nds
+          
